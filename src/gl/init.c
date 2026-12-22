@@ -78,21 +78,23 @@ void set_getprocaddress(void*(APIENTRY_GL4ES* new_proc_address)(const char*)) {
 }
 
 void init_internal_glDrawElementsBaseVertex();
+static int angle_requested = 0;
 void initialize_ng_gl4es() {
-    /*
-    int enableANGLE = config_get_int("enableANGLE");
-    globals4es.enableANGLE = enableANGLE;
-    if (enableANGLE) {
+    int enable = 0;
+    const char* env = getenv("LIBGL_ENABLE_ANGLE");
+    if (env && env[0] != '\0') {
+        enable = atoi(env) != 0;
+    } else {
+        enable = config_get_int("enableANGLE") > 0;
+    }
+    angle_requested = enable;
+    if (enable) {
         setenv("LIBGL_GLES", "libGLESv2_angle.so", 1);
         setenv("LIBGL_EGL", "libEGL_angle.so", 1);
-        LOGD("ANGLE enabled and used")
+        SHUT_LOGD("ANGLE enabled and used");
     } else {
-        setenv("LIBGL_GLES", "", 1);
-        setenv("LIBGL_EGL", "", 1);
-        LOGD("ANGLE disabled and not used")
+        SHUT_LOGD("ANGLE disabled and not used");
     }
-        */
-    globals4es.enableANGLE = false;
 }
 char* NGGDirectory;
 
@@ -133,6 +135,7 @@ void initialize_gl4es() {
     if (inited++) return;
     // default init of globals
     memset(&globals4es, 0, sizeof(globals4es));
+    globals4es.enableANGLE = angle_requested;
     globals4es.mergelist = 1;
     globals4es.queries = 1;
     globals4es.beginend = 1;
