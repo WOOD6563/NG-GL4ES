@@ -1065,6 +1065,13 @@ void* APIENTRY_GL4ES gl4es_GetProcAddress(const char* name) {
 
     DBG(SHUT_LOGD("NULL\n");)
     void* proc = dlsym(RTLD_DEFAULT, (const char*)name);
+#if !defined(_WIN32)
+    if (!proc && gles && gles != (void*)(~(uintptr_t)0)) proc = dlsym(gles, (const char*)name);
+    if (!proc && egl && egl != (void*)(~(uintptr_t)0)) {
+        void* (*egl_get_proc)(const char*) = (void* (*)(const char*))dlsym(egl, "eglGetProcAddress");
+        if (egl_get_proc) proc = egl_get_proc((const char*)name);
+    }
+#endif
     if (!proc) {
         SHUT_LOGD("[WARNING] Failed to get OpenGL function: %s", (const char*)name);
         return NULL;

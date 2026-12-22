@@ -87,6 +87,14 @@ void initialize_ng_gl4es() {
     } else {
         enable = config_get_int("enableANGLE") > 0;
     }
+    if (!enable) {
+        const char* gles_env = getenv("LIBGL_GLES");
+        if (gles_env && strstr(gles_env, "angle")) {
+            SHUT_LOGD("ANGLE selected by launcher");
+            angle_requested = 1;
+            return;
+        }
+    }
     angle_requested = enable;
     if (enable) {
         setenv("LIBGL_GLES", "libGLESv2_angle.so", 1);
