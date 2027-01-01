@@ -399,7 +399,7 @@ extern "C"
             BuildExtensionsList();
             return glstate->extensions;
         case GL_VENDOR:
-            return (GLubyte*)"ptitSeb & BZLZHH";
+            return (GLubyte*)"ptitSeb & BZLZHH & WOOD6563";
         case GL_RENDERER: {
             if (rendererString == std::string("")) {
                 const char* gpuName = getGpuName();
