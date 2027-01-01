@@ -1,5 +1,6 @@
 
 #include "egl.h"
+#include "../gl/init.h"
 #include "../gl/loader.h"
 #include "../glx/hardext.h"
 
@@ -46,9 +47,65 @@ EGLBoolean gl4es_eglGetConfigs(EGLDisplay dpy, EGLConfig *configs, EGLint config
     return egl_eglGetConfigs(dpy, configs, config_size, num_config);
 }
 
+static const EGLint *gl4es_fix_attribs(const EGLint *attrib_list, int fix_renderable, int fix_colorspace,
+                                       EGLint **allocated) {
+    *allocated = NULL;
+    if (attrib_list == NULL) return NULL;
+
+    int count = 0;
+    while (attrib_list[count] != EGL_NONE) count += 2;
+    if (count == 0) return attrib_list;
+
+    const int es = hardext.esversion ? (int)hardext.esversion : globals4es.es;
+    const EGLint es_bit = (es == 1) ? EGL_OPENGL_ES_BIT : EGL_OPENGL_ES2_BIT;
+
+    EGLint *attribs = (EGLint*)malloc((count + 3) * sizeof(EGLint));
+    if (attribs == NULL) return attrib_list;
+
+    int changed = 0;
+    int has_colorspace = 0;
+    for (int i = 0; i < count; i += 2) {
+        const EGLint key = attrib_list[i];
+        EGLint value = attrib_list[i + 1];
+        if (fix_renderable && (key == EGL_RENDERABLE_TYPE || key == EGL_CONFORMANT)
+                && value != EGL_DONT_CARE && (value & EGL_OPENGL_BIT)) {
+            value = (value & ~EGL_OPENGL_BIT) | es_bit;
+            changed = 1;
+        }
+        if (key == EGL_GL_COLORSPACE_KHR) {
+            has_colorspace = 1;
+            if (fix_colorspace && globals4es.glx_surface_srgb == 0
+                    && value == EGL_GL_COLORSPACE_SRGB_KHR) {
+                value = EGL_GL_COLORSPACE_LINEAR_KHR;
+                changed = 1;
+            }
+        }
+        attribs[i] = key;
+        attribs[i + 1] = value;
+    }
+    if (fix_colorspace && globals4es.glx_surface_srgb == 0 && hardext.srgb && !has_colorspace) {
+        attribs[count] = EGL_GL_COLORSPACE_KHR;
+        attribs[count + 1] = EGL_GL_COLORSPACE_LINEAR_KHR;
+        attribs[count + 2] = EGL_NONE;
+        changed = 1;
+    } else {
+        attribs[count] = EGL_NONE;
+    }
+    if (!changed) {
+        free(attribs);
+        return attrib_list;
+    }
+    *allocated = attribs;
+    return attribs;
+}
+
 EGLBoolean gl4es_eglChooseConfig(EGLDisplay dpy, const EGLint *attrib_list, EGLConfig *configs, EGLint config_size, EGLint *num_config) {
     LOAD_EGL(eglChooseConfig);
-    return egl_eglChooseConfig(dpy, attrib_list, configs, config_size, num_config);
+    EGLint *allocated = NULL;
+    const EGLint *attribs = gl4es_fix_attribs(attrib_list, 1, 0, &allocated);
+    EGLBoolean ret = egl_eglChooseConfig(dpy, attribs, configs, config_size, num_config);
+    free(allocated);
+    return ret;
 }
 
 EGLBoolean gl4es_eglGetConfigAttrib(EGLDisplay dpy, EGLConfig config, EGLint attribute, EGLint *value) {
@@ -67,12 +124,20 @@ EGLBoolean gl4es_eglGetConfigAttrib(EGLDisplay dpy, EGLConfig config, EGLint att
 
 EGLSurface gl4es_eglCreateWindowSurface(EGLDisplay dpy, EGLConfig config, EGLNativeWindowType win, const EGLint *attrib_list) {
     LOAD_EGL(eglCreateWindowSurface);
-    return egl_eglCreateWindowSurface(dpy, config, win, attrib_list);
+    EGLint *allocated = NULL;
+    const EGLint *attribs = gl4es_fix_attribs(attrib_list, 0, 1, &allocated);
+    EGLSurface ret = egl_eglCreateWindowSurface(dpy, config, win, attribs);
+    free(allocated);
+    return ret;
 }
 
 EGLSurface gl4es_eglCreatePbufferSurface(EGLDisplay dpy, EGLConfig config, const EGLint *attrib_list) {
     LOAD_EGL(eglCreatePbufferSurface);
-    return egl_eglCreatePbufferSurface(dpy, config, attrib_list);
+    EGLint *allocated = NULL;
+    const EGLint *attribs = gl4es_fix_attribs(attrib_list, 0, 1, &allocated);
+    EGLSurface ret = egl_eglCreatePbufferSurface(dpy, config, attribs);
+    free(allocated);
+    return ret;
 }
 
 EGLSurface gl4es_eglCreatePixmapSurface(EGLDisplay dpy, EGLConfig config, EGLNativePixmapType pixmap, const EGLint *attrib_list) {
